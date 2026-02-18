@@ -1,0 +1,30 @@
+---
+- hosts: masters
+  become: yes
+  tasks:
+    - name: Wait for cluster
+      command: kubectl get nodes
+      register: out
+      until: out.rc == 0
+      retries: 30
+      delay: 10
+
+    - name: Install MetalLB
+      shell: kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.13.10/config/manifests/metallb-native.yaml
+
+    - name: Install NGINX ingress
+      shell: kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.8.1/deploy/static/provider/cloud/deploy.yaml
+
+    - name: Install Helm
+      shell: curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+    - name: Install MinIO
+      shell: |
+        helm repo add minio https://charts.min.io/
+        helm repo update
+        kubectl create ns minio || true
+        helm upgrade --install minio minio/minio \
+          --namespace minio \
+          --set rootUser=minioadmin,rootPassword=minioadmin \
+          --set persistence.enabled=false \
+          --set service.type=LoadBalancer

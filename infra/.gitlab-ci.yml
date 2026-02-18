@@ -1,0 +1,37 @@
+stages:
+  - provision
+  - configure
+  - post
+  - validate
+
+variables:
+  ANSIBLE_HOST_KEY_CHECKING: "false"
+
+provision:
+  stage: provision
+  tags: [multipass-runner]
+  script:
+    - multipass launch --name q1 --cpus 2 --memory 4G --disk 25G --network name=br-enp2s0,mode=manual
+    - multipass launch --name q2 --cpus 2 --memory 8G --disk 25G --network name=br-enp2s0,mode=manual
+    - multipass launch --name q3 --cpus 2 --memory 8G --disk 25G --network name=br-enp2s0,mode=manual
+    - multipass list
+  only: [main]
+
+configure:
+  stage: configure
+  script:
+    - cd ansible
+    - ansible-playbook -i inventories/prod.ini site.yml
+  needs: [provision]
+
+post-install:
+  stage: post
+  script:
+    - cd ansible
+    - ansible-playbook -i inventories/prod.ini post-install.yml
+  needs: [configure]
+
+validate:
+  stage: validate
+  script:
+    - ansible masters -i ansible/inventories/prod.ini -m shell -a "kubectl get nodes"
